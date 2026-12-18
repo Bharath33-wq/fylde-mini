@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { db, resetDb } from "../src/db";
-import { computeTotals, isPriceLockActive } from "../src/lib/pricing";
+import {
+  computeTotals,
+  isPriceLockActive,
+  lastSinglePenDispatch,
+} from "../src/lib/pricing";
+import type { Order } from "../src/types";
 
 const DAY = 24 * 60 * 60 * 1000;
 const now = new Date("2027-01-20T10:00:00Z");
@@ -76,5 +81,39 @@ describe("computeTotals", () => {
     expect(t.vat).toBe("4.58");
     expect(t.subtotal).toBe("176.50");
     expect(t.total).toBe("181.49");
+  });
+});
+
+describe("lastSinglePenDispatch", () => {
+  resetDb();
+  const order = (id: number, productId: number, dispatchedAt: Date | null): Order => ({
+    id,
+    userId: "u_alice",
+    status: dispatchedAt ? "dispatched" : "paid",
+    lines: [{ productId, quantity: 1, unitPrice: "149.00" }],
+    subtotal: "149.00",
+    vat: "0.00",
+    delivery: "4.99",
+    total: "153.99",
+    createdAt: new Date("2026-10-01T10:00:00Z"),
+    dispatchedAt,
+    paymentId: "pay_x",
+  });
+
+  it("returns the MOST RECENT single-pen dispatch, not the first one found (bug 4)", () => {
+    const old = new Date(now.getTime() - 60 * DAY);
+    const recent = new Date(now.getTime() - 10 * DAY);
+    const orders = [order(1, 1, old), order(2, 2, recent)];
+    expect(lastSinglePenDispatch(orders, db.products)).toEqual(recent);
+    // and the price lock is therefore on
+    expect(isPriceLockActive(lastSinglePenDispatch(orders, db.products), now)).toBe(true);
+  });
+
+  it("ignores undispatched orders and non-pen orders", () => {
+    const orders = [
+      order(1, 1, null),
+      order(2, 3, new Date(now.getTime() - DAY)), // vitamins, not a pen
+    ];
+    expect(lastSinglePenDispatch(orders, db.products)).toBeNull();
   });
 });
