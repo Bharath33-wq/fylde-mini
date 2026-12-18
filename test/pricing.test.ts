@@ -35,6 +35,17 @@ describe("computeTotals", () => {
     });
   });
 
+  it("adds money as numbers, not strings, and keeps 2 decimals (bug 1)", () => {
+    // 3 x 0.10 is 0.30000000000000004 in floating point.
+    const t = computeTotals(
+      [{ productId: 1, quantity: 3, unitPrice: "0.10" }],
+      db.products,
+      "4.99",
+    );
+    expect(t.subtotal).toBe("0.30");
+    expect(t.total).toBe("5.29");
+  });
+
   it("works out the VAT included in a 20% item", () => {
     const t = computeTotals(
       [{ productId: 3, quantity: 1, unitPrice: "12.00" }],

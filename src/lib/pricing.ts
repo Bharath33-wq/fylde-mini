@@ -64,20 +64,32 @@ export function computeTotals(
   products: Product[],
   delivery: Money,
 ): Totals {
-  let subtotal = 0;
-  let vat = 0;
+  // Work in integer pence so we never add floats (0.1 + 0.2 !== 0.3) and never
+  // add a Money string to a number (which concatenates instead of adding).
+  let subtotalPence = 0;
+  let vatPence = 0;
   for (const line of lines) {
     const product = products.find((p) => p.id === line.productId);
     if (!product) throw new Error(`Unknown product ${line.productId}`);
-    const lineTotal = Number(line.unitPrice) * line.quantity;
-    subtotal += lineTotal;
-    vat += (lineTotal * product.vatRate) / 100;
+    const linePence = toPence(line.unitPrice) * line.quantity;
+    subtotalPence += linePence;
+    vatPence += Math.round((linePence * product.vatRate) / 100);
   }
-  const total = subtotal + delivery;
+  const deliveryPence = toPence(delivery);
   return {
-    subtotal: subtotal.toFixed(2),
-    vat: vat.toFixed(2),
-    delivery,
-    total: String(total),
+    subtotal: fromPence(subtotalPence),
+    vat: fromPence(vatPence),
+    delivery: fromPence(deliveryPence),
+    total: fromPence(subtotalPence + deliveryPence),
   };
+}
+
+/** "109.00" -> 10900. Money strings always have at most 2 decimals. */
+export function toPence(amount: Money): number {
+  return Math.round(Number(amount) * 100);
+}
+
+/** 10900 -> "109.00" */
+export function fromPence(pence: number): Money {
+  return (pence / 100).toFixed(2);
 }
