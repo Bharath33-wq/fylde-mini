@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { app } from "../src/app";
-import { resetDb } from "../src/db";
+import { db, resetDb } from "../src/db";
 
 beforeEach(() => resetDb());
 
@@ -62,5 +62,54 @@ describe("API", () => {
 
     const anon = await app.request(`/orders/${data.id}`);
     expect(anon.status).toBe(401);
+  });
+});
+
+describe("payment webhook", () => {
+  const SECRET = { "x-webhook-secret": "test-secret" };
+
+  const placeOrder = async (userId: string) => {
+    const res = await post(
+      "/orders",
+      { lines: [{ productId: 1, quantity: 1 }] },
+      { "x-user-id": userId },
+    );
+    return ((await res.json()) as { data: { id: number } }).data.id;
+  };
+  const paid = (orderId: number, paymentId = `pay_${orderId}`) =>
+    post("/webhooks/payment", { orderId, paymentId, status: "paid" }, SECRET);
+  const credit = (userId: string) => db.users.find((u) => u.id === userId)!.credit;
+
+  it("rejects a webhook without the shared secret", async () => {
+    const id = await placeOrder("u_bob");
+    const res = await post("/webhooks/payment", { orderId: id, paymentId: "p", status: "paid" });
+    expect(res.status).toBe(401);
+    expect(db.orders[0]!.status).toBe("pending");
+  });
+
+  it("marks the order paid and credits the referrer 5.00", async () => {
+    const id = await placeOrder("u_bob");
+    expect((await paid(id)).status).toBe(200);
+    expect(db.orders[0]!.status).toBe("paid");
+    expect(credit("u_alice")).toBe("5.00");
+  });
+
+  it("is idempotent: a retried webhook credits the referrer only once (bug 6)", async () => {
+    const id = await placeOrder("u_bob");
+    await paid(id);
+    const retry = await paid(id);
+    expect(retry.status).toBe(200); // acknowledge, so the provider stops retrying
+    await paid(id);
+    expect(credit("u_alice")).toBe("5.00");
+  });
+
+  it("a late retry does not move a dispatched order back to paid (bug 6)", async () => {
+    const id = await placeOrder("u_bob");
+    await paid(id);
+    const order = db.orders[0]!;
+    order.status = "dispatched";
+    order.dispatchedAt = new Date();
+    await paid(id);
+    expect(order.status).toBe("dispatched");
   });
 });

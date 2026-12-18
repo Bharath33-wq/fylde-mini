@@ -119,6 +119,16 @@ app.post("/webhooks/payment", async (c) => {
   if (!order) return c.json({ error: "Not found" }, 404);
 
   if (parsed.data.status === "paid") {
+    // Idempotency: only a pending order can become paid. A retried webhook for
+    // an order we already handled (paid, dispatched, cancelled) is acknowledged
+    // with 200 so the provider stops retrying, but changes nothing: no second
+    // referral credit and no moving a dispatched order back to "paid".
+    // In production this would be a conditional UPDATE ... WHERE status =
+    // 'pending' inside a transaction, plus a unique index on the provider's
+    // event id, so two concurrent deliveries can't both win.
+    if (order.status !== "pending") {
+      return c.json({ ok: true, duplicate: true });
+    }
     order.status = "paid";
     order.paymentId = parsed.data.paymentId;
 
