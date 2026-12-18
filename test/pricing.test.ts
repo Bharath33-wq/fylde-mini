@@ -55,4 +55,20 @@ describe("computeTotals", () => {
     expect(t.vat).toBe("2.00");
     expect(t.total).toBe("16.99");
   });
+
+  it("only counts VAT on the 20% lines of a mixed order (bug 2)", () => {
+    const t = computeTotals(
+      [
+        { productId: 1, quantity: 1, unitPrice: "149.00" }, // 0% medicine
+        { productId: 3, quantity: 2, unitPrice: "12.00" }, // 20% supplement
+        { productId: 4, quantity: 1, unitPrice: "3.50" }, // 20% accessory
+      ],
+      db.products,
+      "4.99",
+    );
+    // VAT inside 24.00 is 4.00; VAT inside 3.50 is 0.5833 -> 0.58
+    expect(t.vat).toBe("4.58");
+    expect(t.subtotal).toBe("176.50");
+    expect(t.total).toBe("181.49");
+  });
 });

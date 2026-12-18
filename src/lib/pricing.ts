@@ -73,7 +73,10 @@ export function computeTotals(
     if (!product) throw new Error(`Unknown product ${line.productId}`);
     const linePence = toPence(line.unitPrice) * line.quantity;
     subtotalPence += linePence;
-    vatPence += Math.round((linePence * product.vatRate) / 100);
+    // Prices INCLUDE VAT, so the VAT inside a gross price is
+    // gross * rate / (100 + rate), e.g. 12.00 at 20% contains 2.00 of VAT.
+    // (gross * rate / 100 would be VAT added on top: 2.40.)
+    vatPence += Math.round((linePence * product.vatRate) / (100 + product.vatRate));
   }
   const deliveryPence = toPence(delivery);
   return {
