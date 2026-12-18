@@ -44,4 +44,23 @@ describe("API", () => {
     );
     expect(res.status).toBe(400);
   });
+
+  it("only lets customers see their own orders (bug 5)", async () => {
+    const created = await post(
+      "/orders",
+      { lines: [{ productId: 1, quantity: 1 }] },
+      { "x-user-id": "u_alice" },
+    );
+    const { data } = (await created.json()) as { data: { id: number } };
+
+    const own = await app.request(`/orders/${data.id}`, { headers: { "x-user-id": "u_alice" } });
+    expect(own.status).toBe(200);
+
+    const other = await app.request(`/orders/${data.id}`, { headers: { "x-user-id": "u_bob" } });
+    expect(other.status).toBe(404);
+    expect(await other.text()).not.toContain("u_alice");
+
+    const anon = await app.request(`/orders/${data.id}`);
+    expect(anon.status).toBe(401);
+  });
 });

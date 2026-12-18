@@ -90,8 +90,11 @@ app.post("/orders", async (c) => {
 
 // View one order
 app.get("/orders/:id", (c) => {
+  const userId = c.get("userId");
   const id = Number(c.req.param("id"));
-  const order = db.orders.find((o) => o.id === id);
+  // Scope the lookup to the logged-in user. Someone else's order gets the
+  // same 404 as a missing one, so ids can't be probed to see which exist.
+  const order = db.orders.find((o) => o.id === id && o.userId === userId);
   if (!order) return c.json({ error: "Not found" }, 404);
   return c.json({ data: order });
 });
