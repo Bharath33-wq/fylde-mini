@@ -45,6 +45,16 @@ describe("API", () => {
     expect(res.status).toBe(400);
   });
 
+  it.each([-1, 0, 1.5])("rejects a quantity of %s (bug 8)", async (quantity) => {
+    const res = await post(
+      "/orders",
+      { lines: [{ productId: 1, quantity: 1 }, { productId: 2, quantity }] },
+      { "x-user-id": "u_alice" },
+    );
+    expect(res.status).toBe(400);
+    expect(db.orders).toHaveLength(0);
+  });
+
   it("only lets customers see their own orders (bug 5)", async () => {
     const created = await post(
       "/orders",

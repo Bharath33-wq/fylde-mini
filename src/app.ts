@@ -46,8 +46,10 @@ const createOrderSchema = z.object({
   lines: z
     .array(
       z.object({
-        productId: z.number(),
-        quantity: z.number(),
+        productId: z.number().int().positive(),
+        // Whole, positive quantities only. A negative quantity made a negative
+        // line total, which lowered the order total (free/discounted pens).
+        quantity: z.number().int().positive(),
       }),
     )
     .min(1),
