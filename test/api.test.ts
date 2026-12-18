@@ -45,6 +45,25 @@ describe("API", () => {
     expect(res.status).toBe(400);
   });
 
+  it("charges the lock price for a pen reordered within 25 days of the LATEST dispatch", async () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const pen = async () => {
+      const res = await post("/orders", { lines: [{ productId: 1, quantity: 1 }] }, { "x-user-id": "u_alice" });
+      return ((await res.json()) as { data: { lines: { unitPrice: string }[]; total: string } }).data;
+    };
+    const first = await pen();
+    db.orders[0]!.status = "dispatched";
+    db.orders[0]!.dispatchedAt = new Date(Date.now() - 60 * DAY); // lock long expired
+    const second = await pen();
+    expect(second.lines[0]!.unitPrice).toBe("149.00");
+    db.orders[1]!.status = "dispatched";
+    db.orders[1]!.dispatchedAt = new Date(Date.now() - 10 * DAY); // lock active
+    const third = await pen();
+    expect(first.total).toBe("153.99");
+    expect(third.lines[0]!.unitPrice).toBe("109.00");
+    expect(third.total).toBe("113.99");
+  });
+
   it.each([-1, 0, 1.5])("rejects a quantity of %s (bug 8)", async (quantity) => {
     const res = await post(
       "/orders",
