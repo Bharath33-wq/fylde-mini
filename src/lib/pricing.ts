@@ -33,10 +33,10 @@ export function isPriceLockActive(
   now: Date,
 ): boolean {
   if (!lastDispatch) return false;
-  const daysSince = Math.floor(
-    (now.getTime() - lastDispatch.getTime()) / DAY_MS,
-  );
-  return daysSince <= PRICE_LOCK_DAYS;
+  // Compare exact milliseconds. Rounding to whole days (Math.floor + <=)
+  // kept the lock on until 25 days 23:59:59 after dispatch.
+  const elapsedMs = now.getTime() - lastDispatch.getTime();
+  return elapsedMs < PRICE_LOCK_DAYS * DAY_MS;
 }
 
 /** The price a customer pays for one unit of `product` right now. */
