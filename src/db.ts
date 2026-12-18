@@ -23,8 +23,8 @@ export function resetDb(): void {
     { id: 4, name: "Sharps bin", standardPrice: "3.50", lockPrice: null, vatRate: 20, singlePen: false },
   ];
   db.users = [
-    { id: "u_alice", name: "Alice", credit: "0.00", referredBy: null },
-    { id: "u_bob", name: "Bob", credit: "0.00", referredBy: "u_alice" },
+    { id: "u_alice", name: "Alice", credit: "0.00", referredBy: null, referralRewarded: false },
+    { id: "u_bob", name: "Bob", credit: "0.00", referredBy: "u_alice", referralRewarded: false },
   ];
   db.orders = [];
   db.nextOrderId = 1;

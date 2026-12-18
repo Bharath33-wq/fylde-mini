@@ -46,4 +46,6 @@ export type User = {
   /** Account credit in pounds (e.g. referral rewards), stored as Money. */
   credit: Money;
   referredBy: string | null;
+  /** True once this (referred) customer's referrer has been paid the reward. */
+  referralRewarded: boolean;
 };

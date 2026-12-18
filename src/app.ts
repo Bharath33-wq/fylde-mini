@@ -3,8 +3,10 @@ import { z } from "zod";
 import { DELIVERY_FEE, db } from "./db";
 import {
   computeTotals,
+  fromPence,
   isPriceLockActive,
   lastSinglePenDispatch,
+  toPence,
   unitPriceFor,
 } from "./lib/pricing";
 import type { Order, OrderLine } from "./types";
@@ -14,7 +16,7 @@ type Env = { Variables: { userId: string } };
 export const app = new Hono<Env>();
 
 /** Referrer reward: GBP 5 credit when the friend's FIRST order is paid. */
-const REFERRAL_REWARD = 5;
+const REFERRAL_REWARD_PENCE = 500;
 /** Shared secret the payment provider sends with every webhook (mock). */
 export const WEBHOOK_SECRET = "test-secret";
 
@@ -132,11 +134,16 @@ app.post("/webhooks/payment", async (c) => {
     order.status = "paid";
     order.paymentId = parsed.data.paymentId;
 
+    // Referral reward: only for the referred customer's FIRST paid order, and
+    // only once ever. The flag lives on the referred customer (in Postgres:
+    // a column set in the same transaction as the credit) so it still holds
+    // if an earlier order is later cancelled or refunded.
     const customer = db.users.find((u) => u.id === order.userId);
-    if (customer?.referredBy) {
+    if (customer?.referredBy && !customer.referralRewarded) {
       const referrer = db.users.find((u) => u.id === customer.referredBy);
       if (referrer) {
-        referrer.credit = (Number(referrer.credit) + REFERRAL_REWARD).toFixed(2);
+        referrer.credit = fromPence(toPence(referrer.credit) + REFERRAL_REWARD_PENCE);
+        customer.referralRewarded = true;
       }
     }
   }

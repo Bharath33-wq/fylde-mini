@@ -103,6 +103,21 @@ describe("payment webhook", () => {
     expect(credit("u_alice")).toBe("5.00");
   });
 
+  it("credits the referrer for the first paid order only, not every order (bug 7)", async () => {
+    const first = await placeOrder("u_bob");
+    await paid(first);
+    const second = await placeOrder("u_bob");
+    await paid(second);
+    expect(db.orders.map((o) => o.status)).toEqual(["paid", "paid"]);
+    expect(credit("u_alice")).toBe("5.00");
+  });
+
+  it("does not credit anyone when a customer without a referrer pays", async () => {
+    const id = await placeOrder("u_alice");
+    await paid(id);
+    expect(db.users.map((u) => u.credit)).toEqual(["0.00", "0.00"]);
+  });
+
   it("a late retry does not move a dispatched order back to paid (bug 6)", async () => {
     const id = await placeOrder("u_bob");
     await paid(id);
